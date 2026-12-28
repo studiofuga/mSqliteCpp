@@ -286,4 +286,36 @@ TEST_F(V1UpdateStatements, WhereReset)
     ASSERT_EQ(count, 4);
 }
 
+// Regression for issue #14: update() with fewer values than fields used to
+// silently set the remaining fields to NULL. Arity is now enforced at compile
+// time (static_assert in UpdateStatement); passing nullptr explicitly sets
+// NULL, which must still work.
+TEST_F(V1UpdateStatements, updateWithExplicitNullptrSetsNull)
+{
+    UpdateStatement<
+            decltype(fldId2), decltype(fldName), decltype(fldValue)
+    > updateStatement(fldId2, fldName, fldValue);
+
+    updateStatement.attach(db, tablename);
+    auto where = makeWhere(updateStatement.getStatement(), operators::eq(fldId));
+    updateStatement.where(where);
+    updateStatement.prepare();
+    where.bind(1);
+
+    ASSERT_NO_THROW(updateStatement.update(99, nullptr, nullptr));
+
+    SQLiteStatement check(db, "SELECT id2, n, v FROM ex WHERE id = 1;");
+    bool nNull = false, vNull = false;
+    int rid2 = -1;
+    ASSERT_NO_THROW(check.execute([&]() {
+        rid2 = check.get<int>(0);
+        nNull = check.isNull(1);
+        vNull = check.isNull(2);
+        return true;
+    }));
+    ASSERT_EQ(rid2, 99);
+    ASSERT_TRUE(nNull);
+    ASSERT_TRUE(vNull);
+}
+
 
