@@ -95,6 +95,9 @@ public:
 
     template<typename ...T>
     void prepare(T... values) {
+        static_assert(sizeof...(T) == sizeof...(FIELDS),
+                      "UpdateStatement::prepare requires exactly one value per field; "
+                      "pass nullptr (or boost::none) for fields to set to NULL");
         sql = statements::Update(tablename, fields, std::make_tuple(values...));
         sql.where(whereText);
         statement->prepare(sql);
@@ -133,6 +136,9 @@ public:
     template<typename ...T>
     void update(T... values)
     {
+        static_assert(sizeof...(T) == sizeof...(FIELDS),
+                      "UpdateStatement::update requires exactly one value per field; "
+                      "pass nullptr (or boost::none) for fields to set to NULL");
         if (statementDirty)
             prepare();
 
@@ -143,6 +149,9 @@ public:
     template<typename ...T>
     void unpreparedUpdate(T... values)
     {
+        static_assert(sizeof...(T) == sizeof...(FIELDS),
+                      "UpdateStatement::unpreparedUpdate requires exactly one value per field; "
+                      "pass nullptr (or boost::none) for fields to set to NULL");
         updateImpl<0>(std::make_tuple(values...));
         statement->execute();
         statementDirty = true;
